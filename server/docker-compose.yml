@@ -1,0 +1,26 @@
+services:
+  card108:
+    build: .
+    container_name: card108-server
+    restart: unless-stopped
+    ports:
+      - "10808:10808"
+    environment:
+      - PORT=10808
+
+  # Раскомментируйте для автоматического HTTPS/WSS через Let's Encrypt
+  # caddy:
+  #   image: caddy:2-alpine
+  #   container_name: card108-caddy
+  #   restart: unless-stopped
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+
+# volumes:
+#   caddy_data:
+#   caddy_config:

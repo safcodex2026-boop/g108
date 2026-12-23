@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">108 Карты</string>
+    <string name="menu_subtitle">Классическая карточная игра</string>
+    <string name="mode_offline">Одиночная игра</string>
+    <string name="mode_lan">Локальная сеть (Wi-Fi)</string>
+    <string name="mode_online">Игра по интернету</string>
+    <string name="menu_rules">Правила</string>
+    <string name="action_back">Назад</string>
+    <string name="action_play">Играть</string>
+    <string name="action_create_host">Создать игру (Хост)</string>
+    <string name="action_add_bot">Добавить бота</string>
+    <string name="action_start_match">Начать партию</string>
+    <string name="action_draw_card">Взять карту</string>
+    <string name="action_play_selected">Сбросить</string>
+    <string name="action_pass">Пас</string>
+    <string name="action_take_penalty">Взять %1$d</string>
+    <string name="action_next_round">Следующий раунд</string>
+    <string name="action_main_menu">В меню</string>
+    <string name="deck_36">36 карт</string>
+    <string name="deck_54">54 карты</string>
+    <string name="choose_suit_title">Закажите масть</string>
+    <string name="round_results_title">Итоги раунда %1$d</string>
+    <string name="match_over_title">Партия завершена</string>
+</resources>

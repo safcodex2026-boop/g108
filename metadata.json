@@ -1,0 +1,6 @@
+{
+  "name": "108 Карты",
+  "description": "Карточная игра «108» для Android с одиночным режимом, локальной сетью Wi-Fi (NSD/UDP + WebSockets) и онлайн-мультиплеером по коду комнаты.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
