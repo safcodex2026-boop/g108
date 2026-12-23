@@ -1,10 +1,15 @@
 'use strict';
 
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT || 10808);
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const APK_FILENAME = 'card108.apk';
+const APK_PATH = path.join(PUBLIC_DIR, APK_FILENAME);
 const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 2;
 const INITIAL_HAND_SIZE = 5;
@@ -908,14 +913,292 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
+function getApkInfo() {
+  try {
+    const stat = fs.statSync(APK_PATH);
+    if (stat.isFile() && stat.size > 0) {
+      return { ready: true, sizeBytes: stat.size, mtime: stat.mtime };
+    }
+  } catch {
+    // APK file not uploaded yet
+  }
+  return { ready: false, sizeBytes: 0, mtime: null };
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} Б`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+}
+
+function renderDownloadPage(apkInfo) {
+  const updatedText = apkInfo.mtime
+    ? apkInfo.mtime.toLocaleString('ru-RU', { timeZone: 'UTC', hour12: false }) + ' UTC'
+    : '—';
+  const downloadBlock = apkInfo.ready
+    ? `
+      <a class="btn-download" href="/download/${APK_FILENAME}">
+        Скачать APK (${formatBytes(apkInfo.sizeBytes)})
+      </a>
+      <p class="meta">Файл: ${APK_FILENAME} · Обновлён: ${updatedText}</p>
+      <div class="steps">
+        <h2>Как установить</h2>
+        <ol>
+          <li>Нажмите кнопку «Скачать APK» выше.</li>
+          <li>Откройте скачанный файл <code>${APK_FILENAME}</code>.</li>
+          <li>Если Android попросит, разрешите установку из этого источника.</li>
+          <li>Запустите «108 Карты» — онлайн-сервер уже встроен.</li>
+        </ol>
+      </div>
+    `
+    : `
+      <div class="missing">
+        <strong>Файл игры ещё не загружен на сервер.</strong>
+        <p>Скопируйте собранный APK в <code>/opt/card108/public/${APK_FILENAME}</code> — ссылка появится автоматически без перезапуска контейнера.</p>
+      </div>
+    `;
+
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>108 Карты — Скачать для Android</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05261a;
+      --card: #0b3c2a;
+      --gold: #d9b45a;
+      --gold-bright: #f2d27a;
+      --text: #f5f0e1;
+      --muted: #b7c4bc;
+      --ok: #5ee39a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #0f563b 0%, var(--bg) 68%);
+      color: var(--text);
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(11, 60, 42, 0.94);
+      border: 1px solid rgba(217, 180, 90, 0.45);
+      border-radius: 22px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(94, 227, 154, 0.12);
+      border: 1px solid rgba(94, 227, 154, 0.35);
+      color: var(--ok);
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+      letter-spacing: 0.5px;
+      color: var(--gold-bright);
+    }
+    .subtitle {
+      margin: 0 0 22px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 15px;
+    }
+    .stats {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .stat {
+      flex: 1;
+      padding: 12px 10px;
+      border-radius: 14px;
+      background: rgba(5, 38, 26, 0.72);
+      border: 1px solid rgba(217, 180, 90, 0.22);
+    }
+    .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .btn-download {
+      display: inline-block;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: #05261a;
+      text-decoration: none;
+      font-size: 17px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(217, 180, 90, 0.28);
+    }
+    .btn-download:hover { filter: brightness(1.05); }
+    .meta {
+      margin: 12px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .steps, .missing {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(5, 38, 26, 0.72);
+      border: 1px solid rgba(217, 180, 90, 0.2);
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .steps h2 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--gold-bright);
+    }
+    .steps ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .missing strong { color: var(--gold-bright); display: block; margin-bottom: 6px; }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 6px;
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge"><span class="dot"></span>Сервер онлайн</div>
+    <h1>108 Карты</h1>
+    <p class="subtitle">Карточная игра для Android: одиночный режим, локальная сеть (Wi-Fi) и онлайн-мультиплеер.</p>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val">${rooms.size}</div>
+        <div class="stat-label">Активных комнат</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">${matchQueue.length}</div>
+        <div class="stat-label">В поиске матча</div>
+      </div>
+    </div>
+    ${downloadBlock}
+  </main>
+</body>
+</html>`;
+}
+
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, queue: matchQueue.length }));
+  const method = req.method || 'GET';
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Method Not Allowed');
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Card 108 WebSocket Server is running');
+
+  let pathname = '/';
+  try {
+    pathname = new URL(req.url || '/', 'http://localhost').pathname;
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
+
+  if (pathname === '/health') {
+    const apkInfo = getApkInfo();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    if (method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(
+      JSON.stringify({
+        ok: true,
+        rooms: rooms.size,
+        queue: matchQueue.length,
+        apkReady: apkInfo.ready,
+        apkSizeBytes: apkInfo.sizeBytes,
+      }),
+    );
+    return;
+  }
+
+  if (pathname === `/download/${APK_FILENAME}` || pathname === `/${APK_FILENAME}`) {
+    const apkInfo = getApkInfo();
+    if (!apkInfo.ready) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(`Файл ${APK_FILENAME} ещё не загружен в /opt/card108/public/`);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Disposition': `attachment; filename="${APK_FILENAME}"`,
+      'Content-Length': apkInfo.sizeBytes,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (method === 'HEAD') {
+      res.end();
+      return;
+    }
+    const stream = fs.createReadStream(APK_PATH);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      res.end('Ошибка чтения APK');
+    });
+    stream.pipe(res);
+    return;
+  }
+
+  if (pathname === '/' || pathname === '/index.html') {
+    const html = renderDownloadPage(getApkInfo());
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache',
+    });
+    if (method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(html);
+    return;
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Not Found');
 });
 
 const wss = new WebSocketServer({ server, path: '/ws' });

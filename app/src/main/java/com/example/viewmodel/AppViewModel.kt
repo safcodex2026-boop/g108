@@ -45,7 +45,7 @@ data class AppUiState(
     val mode: GameMode = GameMode.OFFLINE,
     val playerName: String = "Игрок",
     val avatarIndex: Int = 0,
-    val onlineServerUrl: String = "",
+    val onlineServerUrl: String = NetworkConstants.DEFAULT_ONLINE_SERVER_URL,
     val soundEnabled: Boolean = true,
     val gameState: ClientGameState = ClientGameState(),
     val selectedCardIds: List<String> = emptyList(),
@@ -127,8 +127,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateOnlineServerUrl(url: String) {
-        prefs.onlineServerUrl = url.trim()
-        _uiState.update { it.copy(onlineServerUrl = url.trim()) }
+        val cleaned = url.trim().ifEmpty { NetworkConstants.DEFAULT_ONLINE_SERVER_URL }
+        prefs.onlineServerUrl = cleaned
+        _uiState.update { it.copy(onlineServerUrl = cleaned) }
     }
 
     fun toggleSound() {
@@ -341,10 +342,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun connectOnline(rawUrl: String, onConnected: () -> Unit) {
-        val url = rawUrl.trim()
-        if (url.isEmpty() || url.contains("YOUR_VPS_DOMAIN")) {
-            showToast("Укажите адрес вашего VPS WebSocket-сервера")
-            return
+        val cleaned = rawUrl.trim()
+        val url = if (cleaned.isEmpty() || cleaned.contains("YOUR_VPS_DOMAIN")) {
+            NetworkConstants.DEFAULT_ONLINE_SERVER_URL
+        } else {
+            cleaned
         }
         updateOnlineServerUrl(url)
         _uiState.update { it.copy(mode = GameMode.ONLINE) }

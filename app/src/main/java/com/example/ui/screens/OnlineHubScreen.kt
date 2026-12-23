@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddCircle
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.network.ConnectionStatus
+import com.example.data.network.NetworkConstants
 import com.example.ui.theme.EmeraldCard
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.GoldBright
@@ -77,8 +81,19 @@ fun OnlineHubScreen(
     onMatchmake: (serverUrl: String) -> Unit,
     onCancelMatchmaking: () -> Unit,
 ) {
-    var serverUrl by remember(savedServerUrl) { mutableStateOf(savedServerUrl) }
+    var serverUrl by remember(savedServerUrl) {
+        mutableStateOf(savedServerUrl.ifBlank { NetworkConstants.DEFAULT_ONLINE_SERVER_URL })
+    }
+    var showServerSettings by remember { mutableStateOf(false) }
     var roomCode by remember { mutableStateOf("") }
+    val displayHost = remember(serverUrl) {
+        serverUrl
+            .removePrefix("wss://")
+            .removePrefix("ws://")
+            .substringBefore("/")
+            .substringBefore(":")
+            .ifBlank { NetworkConstants.DEFAULT_ONLINE_HOST }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(EmeraldDeep)) {
         Image(
@@ -109,43 +124,101 @@ fun OnlineHubScreen(
                 Text("Игра по интернету", style = MaterialTheme.typography.headlineLarge, color = GoldBright)
             }
 
-            // VPS Server URL Card
+            // Built-in VPS Server Status Card (editable under collapsible settings)
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = EmeraldCard.copy(alpha = 0.9f),
                 border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.35f)),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Filled.Dns, contentDescription = null, tint = GoldBright, modifier = Modifier.size(18.dp))
-                        Text("Сервер WebSocket (VPS)", style = MaterialTheme.typography.titleMedium, color = GoldBright)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Укажите адрес развёрнутого сервера (из папки /server), например wss://play.domain.ru/ws или ws://IP:10808/ws",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = IvorySubtext,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = serverUrl,
-                        onValueChange = { serverUrl = it },
-                        placeholder = { Text("wss://play.example.com/ws", color = IvorySubtext.copy(alpha = 0.6f)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("online_server_url_input"),
-                    )
-                    if (connectionStatus == ConnectionStatus.CONNECTING) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = GoldBright, strokeWidth = 2.dp)
-                            Text("Подключение к серверу…", style = MaterialTheme.typography.bodyMedium, color = GoldBright)
+                        Icon(
+                            Icons.Filled.Dns,
+                            contentDescription = null,
+                            tint = if (connectionStatus == ConnectionStatus.CONNECTED) SuccessGreen else GoldBright,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Сервер: $displayHost",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = IvoryText,
+                            )
+                            val statusText = when (connectionStatus) {
+                                ConnectionStatus.CONNECTED -> "Подключено"
+                                ConnectionStatus.CONNECTING -> "Подключение…"
+                                ConnectionStatus.ERROR -> "Ошибка подключения"
+                                ConnectionStatus.DISCONNECTED -> "Готов к подключению"
+                            }
+                            val statusColor = when (connectionStatus) {
+                                ConnectionStatus.CONNECTED -> SuccessGreen
+                                ConnectionStatus.CONNECTING -> GoldBright
+                                ConnectionStatus.ERROR -> MaterialTheme.colorScheme.error
+                                ConnectionStatus.DISCONNECTED -> IvorySubtext
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (connectionStatus == ConnectionStatus.CONNECTING) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(12.dp),
+                                        color = GoldBright,
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = statusColor,
+                                )
+                            }
                         }
-                    } else if (connectionStatus == ConnectionStatus.CONNECTED) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Подключено к серверу", style = MaterialTheme.typography.bodyMedium, color = SuccessGreen)
+                        IconButton(
+                            onClick = { showServerSettings = !showServerSettings },
+                            modifier = Modifier.testTag("online_server_settings_toggle"),
+                        ) {
+                            Icon(
+                                Icons.Filled.Settings,
+                                contentDescription = "Настройки сервера",
+                                tint = if (showServerSettings) GoldBright else IvorySubtext,
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showServerSettings) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                            Text(
+                                text = "Адрес WebSocket-сервера уже встроен. Меняйте только если используете свой VPS.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = IvorySubtext,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = serverUrl,
+                                onValueChange = { serverUrl = it },
+                                placeholder = {
+                                    Text(
+                                        NetworkConstants.DEFAULT_ONLINE_SERVER_URL,
+                                        color = IvorySubtext.copy(alpha = 0.6f),
+                                    )
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("online_server_url_input"),
+                            )
+                            if (serverUrl != NetworkConstants.DEFAULT_ONLINE_SERVER_URL) {
+                                TextButton(
+                                    onClick = { serverUrl = NetworkConstants.DEFAULT_ONLINE_SERVER_URL },
+                                    modifier = Modifier.align(Alignment.End).testTag("online_server_reset_button"),
+                                ) {
+                                    Text("Сбросить по умолчанию", color = GoldBright)
+                                }
+                            }
+                        }
                     }
                 }
             }

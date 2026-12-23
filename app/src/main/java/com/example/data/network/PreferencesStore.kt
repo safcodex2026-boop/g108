@@ -14,8 +14,25 @@ class PreferencesStore(context: Context) {
         set(value) { prefs.edit().putInt("avatar_index", value).apply() }
 
     var onlineServerUrl: String
-        get() = prefs.getString("online_server_url", "") ?: ""
-        set(value) { prefs.edit().putString("online_server_url", value.trim()).apply() }
+        get() {
+            val saved = prefs.getString("online_server_url", null)?.trim().orEmpty()
+            return if (saved.isEmpty() || saved.contains("YOUR_VPS_DOMAIN")) {
+                NetworkConstants.DEFAULT_ONLINE_SERVER_URL
+            } else {
+                saved
+            }
+        }
+        set(value) {
+            val cleaned = value.trim()
+            prefs.edit().putString(
+                "online_server_url",
+                if (cleaned.isEmpty() || cleaned.contains("YOUR_VPS_DOMAIN")) {
+                    NetworkConstants.DEFAULT_ONLINE_SERVER_URL
+                } else {
+                    cleaned
+                },
+            ).apply()
+        }
 
     var soundEnabled: Boolean
         get() = prefs.getBoolean("sound_enabled", true)

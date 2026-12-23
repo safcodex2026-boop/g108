@@ -7,6 +7,8 @@ services:
       - "10808:10808"
     environment:
       - PORT=10808
+    volumes:
+      - ./public:/app/public:ro
 
   # Раскомментируйте для автоматического HTTPS/WSS через Let's Encrypt
   # caddy:

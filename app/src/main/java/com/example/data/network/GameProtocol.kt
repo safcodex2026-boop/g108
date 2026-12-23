@@ -65,5 +65,7 @@ object NetworkConstants {
     const val LAN_WS_PORT = 10808
     const val LAN_UDP_PORT = 10809
     const val NSD_SERVICE_TYPE = "_card108._tcp."
-    const val DEFAULT_ONLINE_SERVER_URL = "wss://YOUR_VPS_DOMAIN/ws"
+    const val DEFAULT_ONLINE_HOST = "104.128.128.103"
+    const val DEFAULT_ONLINE_SERVER_URL = "ws://104.128.128.103:10808/ws"
+    const val DEFAULT_DOWNLOAD_PAGE_URL = "http://104.128.128.103:10808/"
 }
